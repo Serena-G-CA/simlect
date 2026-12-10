@@ -220,7 +220,7 @@ def draw_scene(scene, index, total, style, path):
         y+=26
     if scene["equation"]:
         buffer=io.BytesIO()
-        math_to_image("$"+scene["equation"]+"$", buffer, dpi=220, format="png", color=fg)
+        math_to_image("$"+scene["equation"]+"$", buffer, dpi=220, format="png", color="black")
         buffer.seek(0)
         eq=Image.open(buffer).convert("RGBA")
         # Matplotlib may emit an opaque white background; use an alpha mask from luminance.
