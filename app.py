@@ -1,8 +1,10 @@
 """Local lecture studio. Launch: streamlit run app.py."""
 import json
+import os
 import tempfile
 from pathlib import Path
 import streamlit as st
+from scripts.render import synthesize
 from scripts.studio import FORMATS, STYLES, plan, compile_plan, render
 
 st.set_page_config(page_title="SIMLECT", layout="wide")
@@ -49,6 +51,21 @@ if "lecture" in st.session_state:
         st.caption("Source IDs: "+", ".join(data["scenes"][i]["sources"]))
     st.download_button("Download plan",json.dumps(data,ensure_ascii=False,indent=2),"plan.json","application/json")
     st.info("Rendering uses the configured licensed ElevenLabs voice and consumes API credits. Review the plan first.")
+    if st.button("Preview narrator",disabled=not consent):
+        try:
+            key=os.environ["ELEVENLABS_API_KEY"]
+            voice=os.environ["ELEVENLABS_VOICE_ID"]
+            model=os.getenv("ELEVENLABS_MODEL_ID","eleven_multilingual_v2")
+            if model=="eleven_v3":
+                raise ValueError("Choose a stitching-compatible speech model.")
+            scene=data["scenes"][i]
+            following=data["scenes"][i+1]["narration"] if i+1<len(data["scenes"]) else ""
+            previous=data["scenes"][i-1]["narration"] if i else ""
+            with st.spinner("Generating a paid scene-level voice preview"):
+                synthesize(scene["narration"],previous,following,[],root/"preview.mp3",key,voice,model)
+            st.audio(str(root/"preview.mp3"))
+        except Exception as e:
+            st.error(str(e))
     if st.button("Render lecture video",disabled=not consent):
         st.session_state.pop("quality",None)
         try:
