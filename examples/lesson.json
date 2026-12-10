@@ -1,0 +1,9 @@
+{
+  "title": "A first look at conditional probability",
+  "target_minutes": 1,
+  "resolution": "1080p",
+  "scenes": [
+    {"title": "The intuition", "narration": "When we learn that an event has happened, our sample space changes. This is the starting point of conditional probability.", "image": "assets/intuition.png", "sources": ["Illustrative example; no uploaded source"], "audio": "assets/intuition.wav"},
+    {"title": "The definition", "narration": "Let's make that idea precise. Provided that the probability of B is positive, the probability of A given B equals the probability of the intersection of A and B, divided by the probability of B.", "image": "assets/definition.png", "sources": ["Illustrative example; no uploaded source"], "audio": "assets/definition.wav"}
+  ]
+}
