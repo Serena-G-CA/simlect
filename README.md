@@ -45,3 +45,7 @@ See [SKILL.md](SKILL.md) for quality and delivery requirements.
 ### Continuous mathematical motion
 
 The planner can select four native, frame-by-frame mathematical animations: a moving tangent on a parabola, gradient descent on a quadratic, a two-dimensional grid transformation, and schematic neural-network signal propagation. Canonical examples are explicitly marked illustrative; the engine never runs model-generated Python or Manim code. Motion is paced to the measured narration beat, not aligned to individual words. These fixed templates are a first step toward general mathematical animation, not a replacement for Manim.
+
+### Scene-level speech
+
+Cloud rendering defaults to scene-level ElevenLabs synthesis using the with-timestamps endpoint. Provider character alignment partitions the original decoded PCM into visual beats without separately synthesizing each beat. Original PCM is concatenated before the final AAC encode, avoiding repeated AAC padding in the delivered audio. Strict alignment validation fails rather than fabricating timings; explicitly use `scripts/render.py ... --speech-mode beat` for the legacy provider path. No live listening result is claimed.

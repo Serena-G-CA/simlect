@@ -108,6 +108,32 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(result["continuous_motion_beats"],1)
             self.assertTrue(result["duration_pass"])
 
+    def test_aligned_pcm_partition(self):
+        from scripts.voice import boundaries, split_pcm
+        parts=["Hi.","Bye."]
+        text=" ".join(parts)
+        aligned={"characters":list(text),"character_start_times_seconds":[i*.1 for i in range(len(text))],
+                 "character_end_times_seconds":[i*.1+.08 for i in range(len(text))]}
+        self.assertAlmostEqual(boundaries(parts,aligned,1)[1],.34)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            src=root/"source.wav"
+            raw=b"\x11\x22"*8000
+            with wave.open(str(src),"wb") as f:
+                f.setnchannels(1)
+                f.setsampwidth(2)
+                f.setframerate(8000)
+                f.writeframes(raw)
+            paths=[root/"a.wav",root/"b.wav"]
+            split_pcm(src,parts,aligned,paths)
+            chunks=[]
+            for p in paths:
+                with wave.open(str(p),"rb") as f:
+                    chunks.append(f.readframes(f.getnframes()))
+            self.assertEqual(b"".join(chunks),raw)
+        with self.assertRaises(ValueError):
+            boundaries(parts,dict(aligned,characters=list("different")),1)
+
     def test_unknown_source(self):
         with self.assertRaises(ValueError):
             validate_scene({"title":"A","narration":"B","points":["C"],"sources":["missing"]},{"S1.1"})

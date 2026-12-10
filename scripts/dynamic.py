@@ -129,7 +129,7 @@ def compile_beats(scene,out,index,style,font,wrap):
         board(scene,beats[:j],out/name,style,font,wrap)
         item=dict(title=scene["title"],narration=b["narration"],image=name,
                   previous_image=previous,transition="wipeup" if b.get("chart") else "wipeleft",
-                  visual_caption=b["caption"],sources=scene["sources"],beat=j)
+                  visual_caption=b["caption"],sources=scene["sources"],beat=j,scene_index=index)
         if b.get("motion"):
             background=f"scene-{index:04d}-beat-{j:02d}-background.png"
             board(scene,beats[:j],out/background,style,font,wrap,motion_background=True)

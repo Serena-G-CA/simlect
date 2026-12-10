@@ -61,6 +61,7 @@ def main():
     parser.add_argument('manifest', type=Path)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--local-audio', action='store_true')
+    parser.add_argument('--speech-mode',choices=('scene','beat'),default='scene',help='Scene mode uses provider character alignment; beat mode is the legacy fallback.')
     args = parser.parse_args()
     if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
         parser.error('Install FFmpeg and FFprobe first')
@@ -91,9 +92,33 @@ def main():
     ids, timeline, segments = [], [], []
     start = 0.0
     max_peak=0
+    aligned_audio={}
+    if not args.local_audio and args.speech_mode=='scene':
+        from voice import aligned_request, split_pcm
+        groups=[]
+        for i,scene in enumerate(scenes):
+            if groups and scene.get('scene_index') is not None and scene.get('scene_index')==scenes[groups[-1][0]].get('scene_index'):
+                groups[-1].append(i)
+            else:
+                groups.append([i])
+        texts=[' '.join(scenes[i]['narration'].strip() for i in group) for group in groups]
+        for j,group in enumerate(groups):
+            passages=[scenes[i]['narration'].strip() for i in group]
+            src=work/f'group-{j:04d}.mp3'
+            wav=work/f'group-{j:04d}.wav'
+            alignment,rid=aligned_request(passages,texts[j-1] if j else '',texts[j+1] if j+1<len(groups) else '',ids,src,key,voice,model)
+            if rid:
+                ids.append(rid)
+            run('ffmpeg','-hide_banner','-loglevel','error','-y','-i',src,'-ar','48000','-ac','1','-c:a','pcm_s16le',wav)
+            paths=[work/f'aligned-{i:04d}.wav' for i in group]
+            split_pcm(wav,passages,alignment,paths)
+            aligned_audio.update(zip(group,paths))
+    pcm_files=[]
     for i, scene in enumerate(scenes):
         if args.local_audio:
             source_audio = base / scene['audio']
+        elif i in aligned_audio:
+            source_audio=aligned_audio[i]
         else:
             source_audio = work / f'{i:04d}.mp3'
             rid = synthesize(scene['narration'], scenes[i-1]['narration'] if i else '', scenes[i+1]['narration'] if i+1 < len(scenes) else '', ids, source_audio, key, voice, model)
@@ -101,6 +126,7 @@ def main():
                 ids.append(rid)
         audio = work / f'{i:04d}.wav'
         run('ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', source_audio, '-ar', '48000', '-ac', '1', '-c:a', 'pcm_s16le', audio)
+        pcm_files.append(audio.name)
         seconds = duration(audio)
         if seconds <= 0:
             raise ValueError('Empty audio segment')
@@ -133,10 +159,12 @@ def main():
     listing.write_text(''.join(f"file '{name}'\n" for name in segments), encoding='utf-8')
     video = out / 'lecture.mp4'
     normalize=['-af','loudnorm=I=-16:TP=-1.5:LRA=11'] if max_peak>10 else []
-    run('ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','1','-i',listing,'-c:v','copy',*normalize,'-ar','48000','-c:a','aac','-b:a','192k','-movflags','+faststart',video)
+    pcm_listing=work/'pcm-concat.txt'
+    pcm_listing.write_text(''.join(f"file '{name}'\n" for name in pcm_files),encoding='utf-8')
+    run('ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','1','-i',listing,'-f','concat','-safe','1','-i',pcm_listing,'-map','0:v:0','-map','1:a:0','-c:v','copy',*normalize,'-ar','48000','-c:a','aac','-b:a','192k','-movflags','+faststart',video)
     measured = duration(video)
     deviation = abs(measured-target)/target
-    report = {'target_seconds': target, 'actual_seconds': measured, 'duration_deviation': deviation, 'duration_pass': deviation <= 0.05, 'audio_mode': 'local' if args.local_audio else model, 'request_ids_received': len(ids), 'animated_beats':sum(bool(s.get('previous_image') or s.get('motion')) for s in scenes), 'continuous_motion_beats':sum(bool(s.get('motion')) for s in scenes), 'alignment_mode':'measured speech beat boundaries (not word alignment)', 'loudness_normalization_applied':bool(normalize), 'scene_timeline': timeline, 'manual_checks_pending': ['source accuracy', 'pronunciation', 'naturalness', 'audible seams', 'semantic visual alignment']}
+    report = {'target_seconds': target, 'actual_seconds': measured, 'duration_deviation': deviation, 'duration_pass': deviation <= 0.05, 'audio_mode': 'local' if args.local_audio else model, 'request_ids_received': len(ids), 'animated_beats':sum(bool(s.get('previous_image') or s.get('motion')) for s in scenes), 'continuous_motion_beats':sum(bool(s.get('motion')) for s in scenes), 'alignment_mode':'provider character timestamps, scene-level speech' if aligned_audio else 'measured speech beat boundaries (not word alignment)', 'speech_mode':'local' if args.local_audio else args.speech_mode, 'audio_assembly':'PCM concatenated before final AAC encoding', 'loudness_normalization_applied':bool(normalize), 'scene_timeline': timeline, 'manual_checks_pending': ['source accuracy', 'pronunciation', 'naturalness', 'audible seams', 'semantic visual alignment']}
     (out / 'quality.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     (out / 'narration.txt').write_text('\n\n'.join(s['title']+'\n'+s['narration'] for s in scenes), encoding='utf-8')
     print(json.dumps({'video': str(video), 'duration_pass': report['duration_pass'], 'actual_seconds': measured}))

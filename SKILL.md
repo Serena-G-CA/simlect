@@ -53,3 +53,7 @@ For each scene, generate 2–6 visual beats, each with a complete spoken passage
 ## Continuous motion primitives
 
 Use an optional `motion: {"kind": "..."}` on a visual beat instead of its chart. Supported fixed examples: tangent (f(x)=x², moving point from -2 to 2), gradient_descent (x0=2.7, eta=0.15 on x²), linear_transform (A=[[1,.65],[.25,1]]), network_forward (schematic 2–3–1 propagation). Mark the scene as an illustrative example. Narration must match the specific template. The compiler renders a preview and an empty motion background; the video renderer generates real time-varying frames over the measured spoken beat with a final hold. Do not claim word alignment or Manim parity. No arbitrary executable code from a language model is accepted.
+
+## Scene-level aligned speech
+
+Default cloud rendering synthesizes the full scene as one coherent passage and uses original character alignment from the provider to partition PCM at visual beat boundaries. Maintain the same narrator and context across scenes. For missing or invalid alignment, stop and report; the explicit legacy fallback is --speech-mode beat. Final audio is encoded from concatenated PCM, not a chain of separately encoded AAC segments. Verify perceptual quality by listening; provider timestamps do not establish semantic synchronization or human-level voice.
