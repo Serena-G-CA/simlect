@@ -42,6 +42,32 @@ class StudioTests(unittest.TestCase):
             self.assertTrue((root/"lecture.mp4").stat().st_size>0)
             self.assertTrue(result["duration_pass"])
 
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"FFmpeg required")
+    def test_animated_video(self):
+        from PIL import Image, ImageChops
+        import math, array
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            scene={"title":"Coin variance","narration":"A fair coin. Then variance.",
+                   "points":["A fair coin"],"sources":["S1.1"],
+                   "beats":[{"narration":"A fair coin.","caption":"Equal probability",
+                             "chart":{"title":"Probability","labels":["0","1"],"values":[0.5,0.5]},"audio":"audio.wav"},
+                            {"narration":"Then variance.","caption":"Squared deviation",
+                             "equation":r"\mathrm{Var}(X)=1/4","audio":"audio.wav"}]}
+            data={"title":"Probability","target_minutes":4/60,"resolution":"720p","config":{"style":"academic"},
+                  "source_index":[{"id":"S1.1","file":"notes.md","location":"lines 1–3"}],"scenes":[scene]}
+            manifest=compile_plan(data,root)
+            with wave.open(str(root/"audio.wav"),"wb") as f:
+                f.setnchannels(1)
+                f.setsampwidth(2)
+                f.setframerate(48000)
+                f.writeframes(array.array("h",(int(2500*math.sin(2*math.pi*440*i/48000)) for i in range(96000))).tobytes())
+            with Image.open(root/"scene-0001-beat-01.png") as a, Image.open(root/"scene-0001-beat-02.png") as b:
+                self.assertIsNotNone(ImageChops.difference(a,b).getbbox())
+            result=render(manifest,root,local_audio=True)
+            self.assertEqual(result["animated_beats"],2)
+            self.assertTrue(result["duration_pass"])
+
     def test_unknown_source(self):
         with self.assertRaises(ValueError):
             validate_scene({"title":"A","narration":"B","points":["C"],"sources":["missing"]},{"S1.1"})
