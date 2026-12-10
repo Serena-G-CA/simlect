@@ -134,6 +134,30 @@ class StudioTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             boundaries(parts,dict(aligned,characters=list("different")),1)
 
+    def test_parameterized_math(self):
+        from scripts.mathspec import polynomial, derivative, trajectory, matrix_point, cumulative, validate
+        from scripts.motion import validate_motion, frame
+        from scripts.studio import font
+        from PIL import Image, ImageChops
+        specs=[
+            {"kind":"polynomial_tangent","coefficients":[1,-2,0,1],"domain":[-2,2],"sweep":[-1,1]},
+            {"kind":"polynomial_descent","coefficients":[1,0,2],"domain":[-3,3],"x0":2,"learning_rate":.1,"steps":5},
+            {"kind":"matrix_transform","matrix":[[0,-1],[1,0]]},
+            {"kind":"discrete_cdf","support":[-1,0,3],"probabilities":[.2,.3,.5]},
+        ]
+        self.assertEqual(polynomial([1,-2,0,1],2),5)
+        self.assertEqual(derivative([1,-2,0,1],2),10)
+        self.assertAlmostEqual(trajectory(specs[1])[1],1.2)
+        self.assertEqual(matrix_point(specs[2]["matrix"],1,0,1),(0,1))
+        self.assertEqual(cumulative(specs[3]),[.2,.5,1.])
+        im=Image.new("RGB",(1280,720),"white")
+        for spec in specs:
+            validate_motion(spec)
+            self.assertIsNotNone(ImageChops.difference(frame(im,spec,0,"academic",font),frame(im,spec,1,"academic",font)).getbbox())
+        for invalid in [dict(specs[3],probabilities=[.2,.2,.2]),dict(specs[1],learning_rate=1),dict(specs[0],coefficients=[0,float("nan")]),dict(specs[2],code="x")]:
+            with self.assertRaises(ValueError):
+                validate(invalid)
+
     def test_unknown_source(self):
         with self.assertRaises(ValueError):
             validate_scene({"title":"A","narration":"B","points":["C"],"sources":["missing"]},{"S1.1"})

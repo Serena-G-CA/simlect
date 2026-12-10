@@ -5,8 +5,15 @@ from functools import lru_cache
 
 KINDS = ("tangent", "gradient_descent", "linear_transform", "network_forward")
 RECT = (978, 335, 1810, 950)
+PARAMETRIC = ("polynomial_tangent","polynomial_descent","matrix_transform","discrete_cdf")
+try:
+    from . import mathspec
+except ImportError:
+    import mathspec
 
 def validate_motion(spec):
+    if isinstance(spec,dict) and spec.get("kind") in PARAMETRIC:
+        return mathspec.validate(spec)
     if not isinstance(spec, dict) or spec.get("kind") not in KINDS or set(spec)-{"kind"}:
         raise ValueError("Unsupported motion specification")
     return spec
@@ -31,6 +38,8 @@ def panel(spec,p,style,font):
     except ImportError:
         from dynamic import PALETTES
     validate_motion(spec)
+    if spec["kind"] in PARAMETRIC:
+        return mathspec.panel(spec,p,style,font)
     bg,fg,accent=PALETTES[style]
     muted="#9DAEB8" if style!="chalkboard" else "#698C80"
     highlight="#B76B29" if style!="chalkboard" else "#F0C987"

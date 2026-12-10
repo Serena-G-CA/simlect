@@ -57,3 +57,7 @@ Use an optional `motion: {"kind": "..."}` on a visual beat instead of its chart.
 ## Scene-level aligned speech
 
 Default cloud rendering synthesizes the full scene as one coherent passage and uses original character alignment from the provider to partition PCM at visual beat boundaries. Maintain the same narrator and context across scenes. For missing or invalid alignment, stop and report; the explicit legacy fallback is --speech-mode beat. Final audio is encoded from concatenated PCM, not a chain of separately encoded AAC segments. Verify perceptual quality by listening; provider timestamps do not establish semantic synchronization or human-level voice.
+
+## Parameterized mathematical motion (preferred)
+
+Use the schemas documented in scripts/mathspec.py and the planner: polynomial_tangent, polynomial_descent, matrix_transform, discrete_cdf. Coefficients are ascending powers, domains must be increasing, probability mass sums to one, and all optimization iterates must remain in bounds. Use actual computed values and explicitly mark added motion examples. The older fixed primitives remain compatible but prefer the parameterized ones for source-specific examples. Never execute model-generated code.

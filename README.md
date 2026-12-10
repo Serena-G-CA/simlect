@@ -49,3 +49,7 @@ The planner can select four native, frame-by-frame mathematical animations: a mo
 ### Scene-level speech
 
 Cloud rendering defaults to scene-level ElevenLabs synthesis using the with-timestamps endpoint. Provider character alignment partitions the original decoded PCM into visual beats without separately synthesizing each beat. Original PCM is concatenated before the final AAC encode, avoiding repeated AAC padding in the delivered audio. Strict alignment validation fails rather than fabricating timings; explicitly use `scripts/render.py ... --speech-mode beat` for the legacy provider path. No live listening result is claimed.
+
+### Parameterized mathematics
+
+The planner now emits typed, bounded mathematical specifications for polynomial tangents and gradient descent (degree 1–4), arbitrary 2×2 matrices within bounds, and discrete CDFs (2–12 atoms). The runtime computes derivatives, trajectories, transformed grids and right-continuous CDF values. Legacy presets remain supported. Invalid probability mass, nonfinite inputs, out-of-domain optimization and executable fields are rejected. These are bounded primitives, not arbitrary function or Manim support.
