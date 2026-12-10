@@ -41,3 +41,23 @@ Manifest: `target_minutes`, optional `resolution` (`720p`, `1080p`, `4K`), `titl
 ## References
 - https://elevenlabs.io/docs/eleven-api/guides/how-to/text-to-speech/request-stitching
 - https://docs.cloud.google.com/text-to-speech/docs/gemini-tts
+
+## Integrated Studio and standalone planner
+
+Install requirements.txt and run `streamlit run app.py` for the local product or `python scripts/studio.py SOURCE --out output --minutes 20 --allow-cloud` for the CLI. The standalone planner extracts text from supported documents, assigns source IDs, plans chapters of at most six target minutes, generates each chapter with previous narration context, validates IDs, and compiles academic, chalkboard or minimal boards using Pillow and Matplotlib mathtext. The existing renderer is shared by both paths. Require explicit consent for cloud calls and a user-authorized TTS voice. Inspect extraction warnings, particularly figures, scanned PDFs and embedded equations; host visual inspection is still required. The planner does not establish factual entailment or guarantee word-level synchronization. Review the plan and actual duration before delivery. Live paid speech must not be described as validated without a listening test.
+
+## Dynamic visual lecture protocol
+
+For each scene, generate 2–6 visual beats, each with a complete spoken passage, short caption, optional mathtext equation and optional bar chart with title, labels and nonnegative values. Use `beats` in plan.json. Preserve previous teaching steps (up to three on screen), introduce each equation when it is spoken, and use chart values only from sources or explicitly marked illustrative examples. The compiler produces successive board images, and the renderer performs timed wipe transitions at actual synthesized audio beat boundaries. It does not produce true handwriting, continuously interpolated plot geometry, or word-level alignment. Inspect rendered transitions and source claims before delivery. Pre-recorded speech per beat can be supplied as audio paths for offline testing. Static legacy manifests remain supported.
+
+## Continuous motion primitives
+
+Use an optional `motion: {"kind": "..."}` on a visual beat instead of its chart. Supported fixed examples: tangent (f(x)=x², moving point from -2 to 2), gradient_descent (x0=2.7, eta=0.15 on x²), linear_transform (A=[[1,.65],[.25,1]]), network_forward (schematic 2–3–1 propagation). Mark the scene as an illustrative example. Narration must match the specific template. The compiler renders a preview and an empty motion background; the video renderer generates real time-varying frames over the measured spoken beat with a final hold. Do not claim word alignment or Manim parity. No arbitrary executable code from a language model is accepted.
+
+## Scene-level aligned speech
+
+Default cloud rendering synthesizes the full scene as one coherent passage and uses original character alignment from the provider to partition PCM at visual beat boundaries. Maintain the same narrator and context across scenes. For missing or invalid alignment, stop and report; the explicit legacy fallback is --speech-mode beat. Final audio is encoded from concatenated PCM, not a chain of separately encoded AAC segments. Verify perceptual quality by listening; provider timestamps do not establish semantic synchronization or human-level voice.
+
+## Parameterized mathematical motion (preferred)
+
+Use the schemas documented in scripts/mathspec.py and the planner: polynomial_tangent, polynomial_descent, matrix_transform, discrete_cdf. Coefficients are ascending powers, domains must be increasing, probability mass sums to one, and all optimization iterates must remain in bounds. Use actual computed values and explicitly mark added motion examples. The older fixed primitives remain compatible but prefer the parameterized ones for source-specific examples. Never execute model-generated code.
