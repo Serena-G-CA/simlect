@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parent.parent
 STYLES = ("academic", "chalkboard", "minimal")
 FORMATS = {".pdf", ".pptx", ".docx", ".md", ".tex", ".txt"}
 MAX_SOURCE_CHARS = 80000
+try:
+    from .dynamic import validate_beats, compile_beats
+except ImportError:
+    from dynamic import validate_beats, compile_beats
 
 
 def extract(paths):
@@ -95,6 +99,10 @@ def validate_scene(scene, valid):
         nonempty(scene["equation"], "equation", 180)
     if not isinstance(scene.get("added_example", False), bool):
         raise ValueError("added_example must be a boolean")
+    if "beats" in scene:
+        validate_beats(scene["beats"])
+        scene["narration"] = " ".join(b["narration"] for b in scene["beats"])
+        nonempty(scene["narration"], "combined narration", 4500)
     return scene
 
 
@@ -130,10 +138,10 @@ def plan(paths, out, minutes=30, language="source language", level="university",
         budget = minutes / count
         result = generate(guard + " Write natural continuous university-style speech, with transitions and worked examples. "
                           "Aim for 130–155 English words/minute or 220–280 Chinese characters/minute, adjusted to language. "
-                          "Use 30–90 second scenes ending at natural sentence boundaries. "
-                          "Return {scenes:[{title,narration,points:[1–4 short board statements],equation:optional matplotlib mathtext without dollar delimiters,sources:[IDs],added_example:boolean}]}. "
+                          "Use 30–90 second scenes with 2–6 visual beats ending at natural sentence boundaries. "
+                          "Return {scenes:[{title,narration,points:[1–4 short board statements],equation:optional matplotlib mathtext without dollar delimiters,sources:[IDs],added_example:boolean,beats:[{narration:complete spoken passage,caption:short board statement,equation:optional mathtext,chart:optional {title,labels:[strings],values:[nonnegative numbers]}}]}]}. "
                           "Speak every formula in words; do not read markup or slide bullets. No artificial filler. "
-                          "An equation should be short and optional. Use only supplied source IDs.",
+                          "Every scene must include beats. Concatenating beat narration must reproduce narration. Reveal equations in meaningful derivation steps. For quantitative examples use charts with accurate source-grounded or explicitly illustrative values. No invented data. An equation should be short and optional. Use only supplied source IDs.",
                           dict(config=config, target_minutes=budget, outline=chapters, chapter_index=i,
                                source_records=[valid[s] for s in chapter["sources"]],
                                previous_narration=scenes[-1]["narration"] if scenes else ""))
@@ -142,6 +150,8 @@ def plan(paths, out, minutes=30, language="source language", level="university",
             raise ValueError("Invalid chapter scene count")
         for scene in batch:
             scene = validate_scene(scene, set(chapter["sources"]))
+            if generate is ask_json and "beats" not in scene:
+                raise ValueError("Dynamic planner must return visual beats")
             scene["chapter"] = chapter["title"]
             scenes.append(scene)
     manifest = dict(title=title, target_minutes=minutes, resolution="1080p", config=config,
@@ -257,8 +267,16 @@ def compile_plan(data, out):
     for i, scene in enumerate(data["scenes"],1):
         scene=validate_scene(dict(scene),valid)
         name=f"scene-{i:04d}.png"
-        draw_scene(scene,i,len(data["scenes"]),data["config"]["style"],out/name)
-        scenes.append(dict(scene,image=name,sources=[valid[s] for s in scene["sources"]]))
+        if scene.get("beats"):
+            beats=compile_beats(scene,out,i,data["config"]["style"],font,wrap)
+            import shutil
+            shutil.copyfile(out/beats[-1]["image"],out/name)
+            for beat in beats:
+                beat["sources"]=[valid[s] for s in beat["sources"]]
+                scenes.append(beat)
+        else:
+            draw_scene(scene,i,len(data["scenes"]),data["config"]["style"],out/name)
+            scenes.append(dict(scene,image=name,sources=[valid[s] for s in scene["sources"]]))
     manifest=dict(data,scenes=scenes)
     save_json(out/"lesson.json",manifest)
     return out/"lesson.json"

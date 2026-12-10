@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Render prepared lecture scenes; no paid network call in local-audio mode."""
 import argparse
+import array
+import wave
 import json
 import os
 import shutil
@@ -39,6 +41,21 @@ def synthesize(text, previous, following, ids, output, key, voice, model):
     return request_id
 
 
+def peak_pcm(path):
+    peak=0
+    with wave.open(str(path),"rb") as f:
+        while True:
+            raw=f.readframes(48000)
+            if not raw:
+                break
+            samples=array.array("h",raw)
+            import sys
+            if sys.byteorder!="little":
+                samples.byteswap()
+            peak=max(peak,abs(min(samples)),abs(max(samples)))
+    return peak
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifest', type=Path)
@@ -73,6 +90,7 @@ def main():
     work.mkdir(exist_ok=True)
     ids, timeline, segments = [], [], []
     start = 0.0
+    max_peak=0
     for i, scene in enumerate(scenes):
         if args.local_audio:
             source_audio = base / scene['audio']
@@ -84,20 +102,34 @@ def main():
         audio = work / f'{i:04d}.wav'
         run('ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', source_audio, '-ar', '48000', '-ac', '1', '-c:a', 'pcm_s16le', audio)
         seconds = duration(audio)
+        if seconds <= 0:
+            raise ValueError('Empty audio segment')
+        max_peak=max(max_peak,peak_pcm(audio))
         segment = work / f'{i:04d}.mp4'
         vf = f'scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1'
-        run('ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-loop', '1', '-framerate', '30', '-i', base / scene['image'], '-i', audio, '-vf', vf, '-t', f'{seconds:.6f}', '-c:v', 'libx264', '-preset', 'fast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', segment)
+        common=['-t',f'{seconds:.6f}','-c:v','libx264','-preset','fast','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k',segment]
+        if scene.get('previous_image'):
+            previous=base/scene['previous_image']
+            transition=scene.get('transition','wipeleft')
+            if not previous.is_file() or transition not in ('wipeleft','wipeup','fade'):
+                raise ValueError('Invalid animation input')
+            reveal=min(.65,seconds/3)
+            graph=f'[0:v]{vf},format=yuv420p[a];[1:v]{vf},format=yuv420p[b];[a][b]xfade=transition={transition}:duration={reveal:.6f}:offset=0[v]'
+            run('ffmpeg','-hide_banner','-loglevel','error','-y','-filter_complex_threads','1','-loop','1','-framerate','30','-i',previous,'-loop','1','-framerate','30','-i',base/scene['image'],'-i',audio,'-filter_complex',graph,'-map','[v]','-map','2:a',*common)
+        else:
+            run('ffmpeg','-hide_banner','-loglevel','error','-y','-loop','1','-framerate','30','-i',base/scene['image'],'-i',audio,'-vf',vf,*common)
         measured = duration(segment)
-        timeline.append({'title': scene['title'], 'start': round(start, 3), 'end': round(start+measured, 3), 'sources': scene['sources']})
+        timeline.append({'title': scene['title'], 'start': round(start, 3), 'end': round(start+measured, 3), 'sources': scene['sources'], 'visual_caption':scene.get('visual_caption'), 'transition':scene.get('transition','static')})
         start += measured
         segments.append(segment.name)
     listing = work / 'concat.txt'
     listing.write_text(''.join(f"file '{name}'\n" for name in segments), encoding='utf-8')
     video = out / 'lecture.mp4'
-    run('ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '1', '-i', listing, '-c:v', 'copy', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', video)
+    normalize=['-af','loudnorm=I=-16:TP=-1.5:LRA=11'] if max_peak>10 else []
+    run('ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','1','-i',listing,'-c:v','copy',*normalize,'-ar','48000','-c:a','aac','-b:a','192k','-movflags','+faststart',video)
     measured = duration(video)
     deviation = abs(measured-target)/target
-    report = {'target_seconds': target, 'actual_seconds': measured, 'duration_deviation': deviation, 'duration_pass': deviation <= 0.05, 'audio_mode': 'local' if args.local_audio else model, 'request_ids_received': len(ids), 'scene_timeline': timeline, 'manual_checks_pending': ['source accuracy', 'pronunciation', 'naturalness', 'audible seams', 'semantic visual alignment']}
+    report = {'target_seconds': target, 'actual_seconds': measured, 'duration_deviation': deviation, 'duration_pass': deviation <= 0.05, 'audio_mode': 'local' if args.local_audio else model, 'request_ids_received': len(ids), 'animated_beats':sum(bool(s.get('previous_image')) for s in scenes), 'alignment_mode':'measured speech beat boundaries (not word alignment)', 'loudness_normalization_applied':bool(normalize), 'scene_timeline': timeline, 'manual_checks_pending': ['source accuracy', 'pronunciation', 'naturalness', 'audible seams', 'semantic visual alignment']}
     (out / 'quality.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     (out / 'narration.txt').write_text('\n\n'.join(s['title']+'\n'+s['narration'] for s in scenes), encoding='utf-8')
     print(json.dumps({'video': str(video), 'duration_pass': report['duration_pass'], 'actual_seconds': measured}))
