@@ -41,3 +41,7 @@ Manifest: `target_minutes`, optional `resolution` (`720p`, `1080p`, `4K`), `titl
 ## References
 - https://elevenlabs.io/docs/eleven-api/guides/how-to/text-to-speech/request-stitching
 - https://docs.cloud.google.com/text-to-speech/docs/gemini-tts
+
+## Integrated Studio and standalone planner
+
+Install requirements.txt and run `streamlit run app.py` for the local product or `python scripts/studio.py SOURCE --out output --minutes 20 --allow-cloud` for the CLI. The standalone planner extracts text from supported documents, assigns source IDs, plans chapters of at most six target minutes, generates each chapter with previous narration context, validates IDs, and compiles academic, chalkboard or minimal boards using Pillow and Matplotlib mathtext. The existing renderer is shared by both paths. Require explicit consent for cloud calls and a user-authorized TTS voice. Inspect extraction warnings, particularly figures, scanned PDFs and embedded equations; host visual inspection is still required. The planner does not establish factual entailment or guarantee word-level synchronization. Review the plan and actual duration before delivery. Live paid speech must not be described as validated without a listening test.
