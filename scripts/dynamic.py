@@ -2,6 +2,10 @@
 import io
 import math
 from pathlib import Path
+try:
+    from .motion import validate_motion, frame
+except ImportError:
+    from motion import validate_motion, frame
 
 PALETTES = {"academic": ("#F7F8FA","#182B41","#2B6F83"),
             "chalkboard": ("#17352F","#F2F4E9","#A8D5BA"),
@@ -18,6 +22,10 @@ def validate_beats(beats):
                 raise ValueError("Invalid beat "+key)
         if not isinstance(b.get("equation",""),str) or len(b.get("equation",""))>140:
             raise ValueError("Invalid equation")
+        if b.get("motion") is not None:
+            validate_motion(b["motion"])
+            if b.get("chart") is not None:
+                raise ValueError("Choose one visual per beat")
         chart=b.get("chart")
         if chart is not None:
             if not isinstance(chart,dict):
@@ -36,7 +44,7 @@ def validate_beats(beats):
     return beats
 
 
-def board(scene, beats, path, style, font, wrap):
+def board(scene, beats, path, style, font, wrap, *, motion_background=False):
     from PIL import Image,ImageDraw,ImageChops,ImageColor
     from matplotlib.mathtext import math_to_image
     bg,fg,accent=PALETTES[style]
@@ -51,8 +59,10 @@ def board(scene, beats, path, style, font, wrap):
     top=y+32
     if top>330:
         raise ValueError("Dynamic board title too long")
-    chart=next((b["chart"] for b in reversed(beats) if b.get("chart")),None)
-    width=800 if chart else 1650
+    visual=next((b for b in reversed(beats) if b.get("chart") or b.get("motion")), {})
+    chart=visual.get("chart")
+    motion=visual.get("motion")
+    width=800 if chart or motion else 1650
     # Keep prior content visible; cap at three most recent teaching steps.
     for b in beats[-3:]:
         d.ellipse((110,y+54,125,y+69),fill=accent)
@@ -104,6 +114,8 @@ def board(scene, beats, path, style, font, wrap):
     if d.textlength(footer,font=face)>1700:
         raise ValueError("Source footer overflows")
     d.text((106,1005),footer,font=face,fill=accent)
+    if motion and not motion_background:
+        im=frame(im,motion,1.,style,font)
     im.save(path)
 
 
@@ -118,6 +130,10 @@ def compile_beats(scene,out,index,style,font,wrap):
         item=dict(title=scene["title"],narration=b["narration"],image=name,
                   previous_image=previous,transition="wipeup" if b.get("chart") else "wipeleft",
                   visual_caption=b["caption"],sources=scene["sources"],beat=j)
+        if b.get("motion"):
+            background=f"scene-{index:04d}-beat-{j:02d}-background.png"
+            board(scene,beats[:j],out/background,style,font,wrap,motion_background=True)
+            item.update(motion=b["motion"],motion_background=background,motion_style=style,transition="continuous")
         if b.get("audio"):
             item["audio"]=b["audio"]
         result.append(item)

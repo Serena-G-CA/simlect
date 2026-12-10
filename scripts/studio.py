@@ -101,6 +101,8 @@ def validate_scene(scene, valid):
         raise ValueError("added_example must be a boolean")
     if "beats" in scene:
         validate_beats(scene["beats"])
+        if any(b.get("motion") for b in scene["beats"]) and not scene.get("added_example"):
+            raise ValueError("Canonical motion examples must be explicitly marked illustrative")
         scene["narration"] = " ".join(b["narration"] for b in scene["beats"])
         nonempty(scene["narration"], "combined narration", 4500)
     return scene
@@ -139,9 +141,9 @@ def plan(paths, out, minutes=30, language="source language", level="university",
         result = generate(guard + " Write natural continuous university-style speech, with transitions and worked examples. "
                           "Aim for 130–155 English words/minute or 220–280 Chinese characters/minute, adjusted to language. "
                           "Use 30–90 second scenes with 2–6 visual beats ending at natural sentence boundaries. "
-                          "Return {scenes:[{title,narration,points:[1–4 short board statements],equation:optional matplotlib mathtext without dollar delimiters,sources:[IDs],added_example:boolean,beats:[{narration:complete spoken passage,caption:short board statement,equation:optional mathtext,chart:optional {title,labels:[strings],values:[nonnegative numbers]}}]}]}. "
+                          "Return {scenes:[{title,narration,points:[1–4 short board statements],equation:optional matplotlib mathtext without dollar delimiters,sources:[IDs],added_example:boolean,beats:[{narration:complete spoken passage,caption:short board statement,equation:optional mathtext,chart:optional {title,labels:[strings],values:[nonnegative numbers]},motion:optional {kind:tangent|gradient_descent|linear_transform|network_forward}}]}]}. "
                           "Speak every formula in words; do not read markup or slide bullets. No artificial filler. "
-                          "Every scene must include beats. Concatenating beat narration must reproduce narration. Reveal equations in meaningful derivation steps. For quantitative examples use charts with accurate source-grounded or explicitly illustrative values. No invented data. An equation should be short and optional. Use only supplied source IDs.",
+                          "Every scene must include beats. Concatenating beat narration must reproduce narration. Reveal equations in meaningful derivation steps. For quantitative examples use charts with accurate source-grounded or explicitly illustrative values. Use motion only when relevant: tangent shows f(x)=x², x from -2 to 2; gradient_descent shows f(x)=x², x0=2.7, eta=.15; linear_transform shows A=[[1,.65],[.25,1]]; network_forward is schematic 2-3-1 signal flow, not actual inference. Mark every motion scene added_example=true and explain these exact canonical examples, never imply they came from the source. Choose at most one chart or motion per beat. No invented data. An equation should be short and optional. Use only supplied source IDs.",
                           dict(config=config, target_minutes=budget, outline=chapters, chapter_index=i,
                                source_records=[valid[s] for s in chapter["sources"]],
                                previous_narration=scenes[-1]["narration"] if scenes else ""))

@@ -41,3 +41,7 @@ For a fully agent-prepared manifest, use the existing renderer with --local-audi
 - Local single-user Studio only; no hosted multi-user service or public deployment. Do not expose it to untrusted users. Do not commit credentials or sensitive generated media.
 
 See [SKILL.md](SKILL.md) for quality and delivery requirements.
+
+### Continuous mathematical motion
+
+The planner can select four native, frame-by-frame mathematical animations: a moving tangent on a parabola, gradient descent on a quadratic, a two-dimensional grid transformation, and schematic neural-network signal propagation. Canonical examples are explicitly marked illustrative; the engine never runs model-generated Python or Manim code. Motion is paced to the measured narration beat, not aligned to individual words. These fixed templates are a first step toward general mathematical animation, not a replacement for Manim.

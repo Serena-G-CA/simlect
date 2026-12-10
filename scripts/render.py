@@ -108,7 +108,14 @@ def main():
         segment = work / f'{i:04d}.mp4'
         vf = f'scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=white,setsar=1'
         common=['-t',f'{seconds:.6f}','-c:v','libx264','-preset','fast','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k',segment]
-        if scene.get('previous_image'):
+        if scene.get('motion'):
+            from motion import encode
+            from studio import font
+            background=base/scene['motion_background']
+            if not background.is_file():
+                raise ValueError('Missing motion background')
+            encode(background,scene['motion'],scene.get('motion_style','academic'),audio,seconds,segment,width,height,font)
+        elif scene.get('previous_image'):
             previous=base/scene['previous_image']
             transition=scene.get('transition','wipeleft')
             if not previous.is_file() or transition not in ('wipeleft','wipeup','fade'):
@@ -119,7 +126,7 @@ def main():
         else:
             run('ffmpeg','-hide_banner','-loglevel','error','-y','-loop','1','-framerate','30','-i',base/scene['image'],'-i',audio,'-vf',vf,*common)
         measured = duration(segment)
-        timeline.append({'title': scene['title'], 'start': round(start, 3), 'end': round(start+measured, 3), 'sources': scene['sources'], 'visual_caption':scene.get('visual_caption'), 'transition':scene.get('transition','static')})
+        timeline.append({'title': scene['title'], 'start': round(start, 3), 'end': round(start+measured, 3), 'sources': scene['sources'], 'visual_caption':scene.get('visual_caption'), 'transition':scene.get('transition','static'), 'motion':scene.get('motion')})
         start += measured
         segments.append(segment.name)
     listing = work / 'concat.txt'
@@ -129,7 +136,7 @@ def main():
     run('ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','1','-i',listing,'-c:v','copy',*normalize,'-ar','48000','-c:a','aac','-b:a','192k','-movflags','+faststart',video)
     measured = duration(video)
     deviation = abs(measured-target)/target
-    report = {'target_seconds': target, 'actual_seconds': measured, 'duration_deviation': deviation, 'duration_pass': deviation <= 0.05, 'audio_mode': 'local' if args.local_audio else model, 'request_ids_received': len(ids), 'animated_beats':sum(bool(s.get('previous_image')) for s in scenes), 'alignment_mode':'measured speech beat boundaries (not word alignment)', 'loudness_normalization_applied':bool(normalize), 'scene_timeline': timeline, 'manual_checks_pending': ['source accuracy', 'pronunciation', 'naturalness', 'audible seams', 'semantic visual alignment']}
+    report = {'target_seconds': target, 'actual_seconds': measured, 'duration_deviation': deviation, 'duration_pass': deviation <= 0.05, 'audio_mode': 'local' if args.local_audio else model, 'request_ids_received': len(ids), 'animated_beats':sum(bool(s.get('previous_image') or s.get('motion')) for s in scenes), 'continuous_motion_beats':sum(bool(s.get('motion')) for s in scenes), 'alignment_mode':'measured speech beat boundaries (not word alignment)', 'loudness_normalization_applied':bool(normalize), 'scene_timeline': timeline, 'manual_checks_pending': ['source accuracy', 'pronunciation', 'naturalness', 'audible seams', 'semantic visual alignment']}
     (out / 'quality.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     (out / 'narration.txt').write_text('\n\n'.join(s['title']+'\n'+s['narration'] for s in scenes), encoding='utf-8')
     print(json.dumps({'video': str(video), 'duration_pass': report['duration_pass'], 'actual_seconds': measured}))

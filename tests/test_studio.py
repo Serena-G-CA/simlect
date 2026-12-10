@@ -68,6 +68,46 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(result["animated_beats"],2)
             self.assertTrue(result["duration_pass"])
 
+    def test_motion_math_and_validation(self):
+        from scripts.motion import tangent_y, transformed, gradient_steps, validate_motion
+        self.assertAlmostEqual(tangent_y(2,2),4)
+        self.assertAlmostEqual(tangent_y(3,2)-tangent_y(2,2),4)
+        self.assertEqual(transformed(2,0,0),(2,0))
+        self.assertEqual(transformed(2,0,1),(2,.5))
+        self.assertTrue(all(a>b for a,b in zip(gradient_steps(),gradient_steps()[1:])))
+        with self.assertRaises(ValueError):
+            validate_motion({"kind":"eval"})
+        with self.assertRaises(ValueError):
+            validate_motion({"kind":"tangent","code":"arbitrary"})
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"FFmpeg required")
+    def test_continuous_motion_video(self):
+        from PIL import Image, ImageChops
+        from scripts.motion import frame
+        from scripts.studio import font
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            scene={"title":"Tangent","narration":"A moving tangent. Its slope changes.",
+                   "points":["Moving tangent"],"sources":["S1.1"],"added_example":True,
+                   "beats":[{"narration":"A moving tangent.","caption":"Slope of a parabola","motion":{"kind":"tangent"},"audio":"audio.wav"},
+                            {"narration":"Its slope changes.","caption":"Derivative","equation":"f'(x)=2x","audio":"audio.wav"}]}
+            data={"title":"Calculus","target_minutes":2/60,"resolution":"720p","config":{"style":"academic"},
+                  "source_index":[{"id":"S1.1","file":"notes.md","location":"line 1"}],"scenes":[scene]}
+            manifest=compile_plan(data,root)
+            with wave.open(str(root/"audio.wav"),"wb") as f:
+                f.setnchannels(1)
+                f.setsampwidth(2)
+                f.setframerate(48000)
+                f.writeframes(b"\x00\x00"*48000)
+            with Image.open(root/"scene-0001-beat-01-background.png") as im:
+                for kind in ("tangent","gradient_descent","linear_transform","network_forward"):
+                    a=frame(im,{"kind":kind},0,"academic",font)
+                    b=frame(im,{"kind":kind},1,"academic",font)
+                    self.assertIsNotNone(ImageChops.difference(a,b).getbbox())
+            result=render(manifest,root,local_audio=True)
+            self.assertEqual(result["continuous_motion_beats"],1)
+            self.assertTrue(result["duration_pass"])
+
     def test_unknown_source(self):
         with self.assertRaises(ValueError):
             validate_scene({"title":"A","narration":"B","points":["C"],"sources":["missing"]},{"S1.1"})
