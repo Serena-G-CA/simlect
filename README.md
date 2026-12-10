@@ -53,3 +53,7 @@ Cloud rendering defaults to scene-level ElevenLabs synthesis using the with-time
 ### Parameterized mathematics
 
 The planner now emits typed, bounded mathematical specifications for polynomial tangents and gradient descent (degree 1–4), arbitrary 2×2 matrices within bounds, and discrete CDFs (2–12 atoms). The runtime computes derivatives, trajectories, transformed grids and right-continuous CDF values. Legacy presets remain supported. Invalid probability mass, nonfinite inputs, out-of-domain optimization and executable fields are rejected. These are bounded primitives, not arbitrary function or Manim support.
+
+### Reproducible video demo
+
+Install espeak-ng and run `python examples/render_demo.py output/demo`. This exercises all four parameterized primitives in an actual narrated video. The CI workflow uploads the MP4 and report as the simlect-math-demo artifact. The script uses authored notes and offline synthetic speech, not an API-model quality benchmark. Target length is 75 seconds; actual deviation is reported, not hidden.
